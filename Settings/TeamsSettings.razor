@@ -1,0 +1,48 @@
+@inherits WidgetSettingsComponent<TeamsButtonInstance>
+@implements IDisposable
+
+@* Tela de configurações de todos os widgets do Teams: o estado do Teams e as opções do widget, se ele tiver.
+   Não há conta nem chave: o plugin lê a janela do Teams aberto neste PC. *@
+<MudStack Spacing="4">
+    @{ var state = Instance.Session.State; }
+    @if (!state.Running)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
+            <MudText Typo="Typo.body2">O Teams não está aberto neste PC.</MudText>
+            <MudText Typo="Typo.caption" Style="display:block">
+                Funciona com o novo Microsoft Teams (ms-teams). Pode deixar a janela minimizada ou atrás de outras.
+            </MudText>
+        </MudAlert>
+    }
+    else
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Filled.Circle" Color="Color.Success" Size="Size.Small" />
+            <MudText Typo="Typo.body2">@StatusText(state)</MudText>
+        </MudStack>
+    }
+
+    @if (Instance.OptionsComponent is { } options)
+    {
+        <div>
+            <MudText Typo="Typo.overline" Color="Color.Secondary">Opções do widget</MudText>
+            <DynamicComponent Type="options" Parameters="@(new Dictionary<string, object?> { ["Instance"] = Instance })" />
+        </div>
+    }
+</MudStack>
+
+@code {
+    private static string StatusText(TeamsState state) => state switch
+    {
+        { Call: { } call } => $"{call.Caller} está ligando",
+        { Meeting: { Title: { } title } } => $"Teams aberto, na reunião {title}",
+        { Meeting: not null } => "Teams aberto, em reunião",
+        _ => "Teams aberto, sem reunião",
+    };
+
+    protected override void OnInitialized() => Instance.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Instance.Changed -= OnChanged;
+}

@@ -1,0 +1,9 @@
+@* Privacidade do tile de notificações. *@
+<MudSwitch T="bool" Value="Instance.Options.HideText"
+           ValueChanged="v => Instance.SaveOptionsAsync(Instance.Options with { HideText = v })"
+           Color="Color.Primary" Label="Esconder o texto da mensagem (mostra só quem mandou e onde)" />
+
+@code {
+    [Parameter, EditorRequired]
+    public NotificationsInstance Instance { get; set; } = default!;
+}

@@ -1,0 +1,9 @@
+@* Como o toque em Atender atende. *@
+<MudSwitch T="bool" Value="Instance.Options.AnswerWithVideo"
+           ValueChanged="v => Instance.SaveOptionsAsync(Instance.Options with { AnswerWithVideo = v })"
+           Color="Color.Primary" Label="Atender com vídeo (desligado: só áudio)" />
+
+@code {
+    [Parameter, EditorRequired]
+    public IncomingCallInstance Instance { get; set; } = default!;
+}
