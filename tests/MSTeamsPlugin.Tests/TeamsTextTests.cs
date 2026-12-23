@@ -115,3 +115,20 @@ public sealed class TeamsTextTests
         Assert.Matches(TeamsText.AcceptPattern(), name);
     }
 }
+
+public sealed class AvatarTests
+{
+    [Theory]
+    [InlineData("Pedro Dias", "PD")]
+    [InlineData("Victor Perez teste", "VT")]
+    [InlineData("ana", "A")]
+    [InlineData("Maria (Externo)", "ME")]
+    [InlineData("  ", "?")]
+    public void Iniciais(string name, string initials) =>
+        Assert.Equal(initials, OpenWigiDash.MSTeams.Rendering.ButtonRenderer.Initials(name));
+
+    [Fact]
+    public void Cor_fixa_pelo_nome() =>
+        Assert.Equal(OpenWigiDash.MSTeams.Rendering.ButtonRenderer.AvatarColor("Pedro Dias"),
+            OpenWigiDash.MSTeams.Rendering.ButtonRenderer.AvatarColor(" pedro dias "));
+}

@@ -42,10 +42,15 @@ public sealed record ButtonVisual(string Glyph, string Label)
 
     /// <summary>Lista (ex.: últimos avisos), desenhada no lugar do ícone quando o tile é alto (Large).</summary>
     public IReadOnlyList<ListLine>? Lines { get; init; }
+
+    /// <summary>
+    /// Pessoa no lugar do ícone: bolinha com as iniciais na cor da pessoa (a foto não vem pela UI Automation).
+    /// </summary>
+    public string? Avatar { get; init; }
 }
 
-/// <summary>Uma linha da lista: título em destaque e texto menor embaixo.</summary>
-public sealed record ListLine(string Title, string? Body);
+/// <summary>Uma linha da lista: título em destaque, texto menor embaixo e, se houver, a bolinha da pessoa.</summary>
+public sealed record ListLine(string Title, string? Body, string? Avatar = null);
 
 /// <summary>
 /// Desenha os tiles na área de conteúdo do widget (o host pinta a moldura e o canto arredondado). Os tamanhos vão do
@@ -105,7 +110,14 @@ public static class ButtonRenderer
             else
             {
                 var glyphSize = compact ? Math.Min(iconArea.Height * 1.05f, size.Width * 0.45f) : Math.Min(iconArea.Height * 0.62f, size.Width * 0.4f);
-                if (visual.Emoji is { } emoji && EmojiImages.Get(emoji) is { } image)
+                if (visual.Avatar is { } person)
+                {
+                    var d = Math.Min(iconArea.Height * (compact ? 0.95f : 0.8f), size.Width * 0.45f);
+                    var center = new PointF(iconArea.X + iconArea.Width / 2, iconArea.Y + iconArea.Height / 2);
+                    DrawAvatar(g, new RectangleF(center.X - d / 2, center.Y - d / 2, d, d), person, visual.Dimmed);
+                    glyphSize = d * 0.8f;
+                }
+                else if (visual.Emoji is { } emoji && EmojiImages.Get(emoji) is { } image)
                 {
                     // O emoji é colorido e "cheio": um pouco maior que o glifo para pesar igual.
                     var side = Math.Min(iconArea.Height * (compact ? 1.0f : 0.78f), size.Width * 0.5f);
@@ -180,24 +192,35 @@ public static class ButtonRenderer
             var nameHeight = compact ? Math.Max(13, size.Height / 5) : Math.Clamp(size.Height / 6, 18, 28);
             var subHeight = compact ? 0 : nameHeight * 0.7f;
             var top = compact ? 4f : 10f;
-            using (var nameFont = new Font(theme.SecondaryFontFamily, nameHeight * 0.8f, GraphicsUnit.Pixel))
+            // Bolinha da pessoa à esquerda do nome, o conjunto centralizado.
+            var d = compact ? nameHeight : nameHeight + subHeight;
+            var gap = d * 0.3f;
+            using var nameFont = new Font(theme.SecondaryFontFamily, nameHeight * 0.8f, GraphicsUnit.Pixel);
+            using var subFont = new Font(theme.PrimaryFontFamily, Math.Max(1, subHeight * 0.8f), GraphicsUnit.Pixel);
+            const string calling = "está ligando";
+            var textWidth = Math.Max(g.MeasureString(caller, nameFont).Width, compact ? 0 : g.MeasureString(calling, subFont).Width);
+            var maxText = size.Width - 16 - d - gap;
+            textWidth = Math.Min(textWidth, maxText);
+            var x0 = (size.Width - (d + gap + textWidth)) / 2;
+            DrawAvatar(g, new RectangleF(x0, top, d, d), caller, false, ring: background);
+            using var leftAligned = new StringFormat(Centered) { Alignment = StringAlignment.Near };
+            var textX = x0 + d + gap;
             using (var brush = new SolidBrush(foreground))
-                g.DrawString(caller, nameFont, brush, new RectangleF(6, top, size.Width - 12, nameHeight + 2), Centered);
+                g.DrawString(caller, nameFont, brush, new RectangleF(textX, top, textWidth + 4, compact ? d + 1 : nameHeight + 2), leftAligned);
             if (!compact)
             {
-                using var subFont = new Font(theme.PrimaryFontFamily, subHeight * 0.8f, GraphicsUnit.Pixel);
                 using var brush = new SolidBrush(Blend(foreground, background, 0.25));
-                g.DrawString("está ligando", subFont, brush, new RectangleF(6, top + nameHeight, size.Width - 12, subHeight + 2), Centered);
+                g.DrawString(calling, subFont, brush, new RectangleF(textX, top + nameHeight, textWidth + 4, subHeight + 2), leftAligned);
             }
 
             var buttonsTop = top + nameHeight + subHeight + (compact ? 3 : 8);
             var margin = compact ? 5f : 10f;
-            var gap = compact ? 6f : 10f;
+            var between = compact ? 6f : 10f;
             var height = Math.Max(16, size.Height - buttonsTop - margin);
-            var width = (size.Width - margin * 2 - gap) / 2;
+            var width = (size.Width - margin * 2 - between) / 2;
             DrawCallButton(g, theme, new RectangleF(margin, buttonsTop, width, height), withVideo ? Glyphs.Video : Glyphs.Phone, "Atender",
                 Success, foreground);
-            DrawCallButton(g, theme, new RectangleF(margin + width + gap, buttonsTop, width, height), Glyphs.HangUp, "Recusar",
+            DrawCallButton(g, theme, new RectangleF(margin + width + between, buttonsTop, width, height), Glyphs.HangUp, "Recusar",
                 Danger, foreground);
         }
         return ToFrame(bitmap);
@@ -241,11 +264,65 @@ public static class ButtonRenderer
                 break;
             if (y > area.Y)
                 g.DrawLine(divider, area.X, y - 3, area.Right, y - 3);
-            g.DrawString(line.Title, titleFont, titleBrush, new RectangleF(area.X, y, area.Width, 19), left);
+            var x = area.X;
+            if (line.Avatar is { } person)
+            {
+                DrawAvatar(g, new RectangleF(x, y + 3, 32, 32), person, false);
+                x += 42;
+            }
+            g.DrawString(line.Title, titleFont, titleBrush, new RectangleF(x, y, area.Right - x, 19), left);
             if (!string.IsNullOrEmpty(line.Body))
-                g.DrawString(line.Body, bodyFont, bodyBrush, new RectangleF(area.X, y + 19, area.Width, 17), left);
+                g.DrawString(line.Body, bodyFont, bodyBrush, new RectangleF(x, y + 19, area.Right - x, 17), left);
             y += lineHeight + 6;
         }
+    }
+
+    /// <summary>Cores das bolinhas de pessoa, parecidas com as do Teams.</summary>
+    private static readonly Color[] AvatarPalette =
+    [
+        Color.FromArgb(0, 120, 212), Color.FromArgb(202, 80, 16), Color.FromArgb(0, 128, 116), Color.FromArgb(135, 100, 184),
+        Color.FromArgb(196, 49, 75), Color.FromArgb(73, 130, 5), Color.FromArgb(194, 57, 179), Color.FromArgb(3, 131, 135),
+    ];
+
+    /// <summary>
+    /// Iniciais do nome: primeira letra do primeiro e do último nome ("Pedro Dias" vira "PD"), só uma se o nome é
+    /// uma palavra.
+    /// </summary>
+    public static string Initials(string name)
+    {
+        var words = name.Split([' ', '.', '_', '-', '(', ')'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => char.IsLetter(w[0])).ToList();
+        if (words.Count == 0)
+            return "?";
+        var first = char.ToUpperInvariant(words[0][0]).ToString();
+        return words.Count == 1 ? first : first + char.ToUpperInvariant(words[^1][0]);
+    }
+
+    /// <summary>Cor da pessoa, sempre a mesma para o mesmo nome (hash próprio: o de string muda a cada execução).</summary>
+    public static Color AvatarColor(string name)
+    {
+        uint hash = 2166136261;
+        foreach (var c in name.Trim().ToLowerInvariant())
+            hash = (hash ^ c) * 16777619;
+        return AvatarPalette[hash % (uint)AvatarPalette.Length];
+    }
+
+    /// <summary>Bolinha com as iniciais na cor da pessoa; <paramref name="ring"/> desenha a borda da cor do fundo.</summary>
+    internal static void DrawAvatar(Graphics g, RectangleF rect, string name, bool dimmed, Color? ring = null)
+    {
+        if (ring is { } border)
+        {
+            using var ringBrush = new SolidBrush(border);
+            g.FillEllipse(ringBrush, RectangleF.Inflate(rect, 2, 2));
+        }
+        var color = AvatarColor(name);
+        if (dimmed)
+            color = Blend(color, Color.Black, 0.5);
+        using (var fill = new SolidBrush(color))
+            g.FillEllipse(fill, rect);
+        using var font = new Font("Segoe UI Semibold", rect.Height * 0.4f, GraphicsUnit.Pixel);
+        using var brush = new SolidBrush(dimmed ? Color.FromArgb(160, 160, 160) : Color.White);
+        g.DrawString(Initials(name), font, brush, rect, Centered);
     }
 
     /// <summary>Ícone pequeno num círculo da cor do fundo, encostado no canto inferior direito do principal.</summary>

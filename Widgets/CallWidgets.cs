@@ -157,11 +157,14 @@ public sealed class NotificationsInstance(IWidgetContext context) : TeamsOptions
             return new ButtonVisual(Glyph, list.Count == 1 ? "1 notificação" : $"{list.Count} notificações")
             {
                 Badge = unread,
-                Lines = list.Reverse().Take(6).Select(n => new ListLine(Title(n), Body(n, Options.HideText))).ToList(),
+                Lines = list.Reverse().Take(6).Select(n => new ListLine(Title(n), Body(n, Options.HideText), n.Sender)).ToList(),
             };
         var last = list[^1];
+        // A pessoa no lugar do ícone, com o balão de chat no canto para lembrar que é o Teams.
         return new ButtonVisual(Glyph, Title(last))
         {
+            Avatar = last.Sender,
+            GlyphBadge = Glyph,
             Badge = unread,
             Detail = Body(last, Options.HideText),
         };
