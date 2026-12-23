@@ -78,12 +78,15 @@ public sealed class TeamsSession
 
     internal void UseTime(TimeProvider time) => _time = time;
 
+    /// <summary>Testes de desenho: sem thread, o teste chama <see cref="PollOnce"/>.</summary>
+    internal bool ManualPolling { get; init; }
+
     /// <summary>Liga a leitura enquanto houver alguém segurando; devolve o que solta.</summary>
     public IDisposable Acquire()
     {
         lock (_gate)
         {
-            if (_leases++ == 0)
+            if (_leases++ == 0 && !ManualPolling)
                 Start();
         }
         return new Lease(this);
@@ -93,7 +96,7 @@ public sealed class TeamsSession
     {
         lock (_gate)
         {
-            if (--_leases == 0)
+            if (--_leases == 0 && !ManualPolling)
                 Stop();
         }
     }

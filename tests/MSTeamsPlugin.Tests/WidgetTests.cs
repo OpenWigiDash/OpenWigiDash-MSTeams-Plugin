@@ -22,7 +22,7 @@ public sealed class WidgetTests : IDisposable
 
     public WidgetTests()
     {
-        _session = new TeamsSession(() => _teams);
+        _session = new TeamsSession(() => _teams) { ManualPolling = true };
         TeamsButtonInstance.SessionOverride = _session;
     }
 
