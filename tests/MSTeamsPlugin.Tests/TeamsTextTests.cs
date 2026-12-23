@@ -37,6 +37,18 @@ public sealed class TeamsTextTests
     [InlineData("Microsoft Teams", null)]
     public void Nome_da_reuniao_pelo_titulo(string title, string? meeting) => Assert.Equal(meeting, TeamsText.MeetingTitle(title));
 
+    [Theory]
+    [InlineData("Reunião em \"Rocky\" | Empresa | Microsoft Teams", true)]
+    [InlineData("Isabella de Lima Perez | Microsoft Teams", false)]
+    public void Reuniao_ou_chamada_com_uma_pessoa(string title, bool meeting) => Assert.Equal(meeting, TeamsText.IsMeetingTitle(title));
+
+    [Theory]
+    [InlineData("Reunião em \"Rocky\" | Boneside | alguem@boneside.com.br | Microsoft Teams", "Boneside")]
+    [InlineData("Chat | Engenharia | Rocky | Boneside | alguem@boneside.com.br | Microsoft Teams", "Boneside")]
+    [InlineData("Isabella de Lima Perez | Microsoft Teams", null)]
+    [InlineData("Isabella de Lima Perez | Pessoal | alguem@outlook.com | Microsoft Teams", "Pessoal")]
+    public void Conta_pelo_titulo(string title, string? account) => Assert.Equal(account, TeamsText.AccountName(title));
+
     private static UiItem T(string name, string id = "") => new(UiKind.Text, id, name);
     private static UiItem B(string name) => new(UiKind.Button, "", name);
 

@@ -49,6 +49,7 @@ public sealed class WidgetTests : IDisposable
         ("sem-reuniao", new TeamsSnapshot(true, null, [])),
         ("reuniao", FakeTeams.InMeeting(camera: "Desativar câmera", hand: "Abaixar a mão")),
         ("mudo", FakeTeams.InMeeting(mic: "Desativar mudo do microfone")),
+        ("pessoal", FakeTeams.PersonalCall()),
         ("chamada", new TeamsSnapshot(true, null, [FakeTeams.CallToast(3, "Pedro Dias"), FakeTeams.MessageToast(4, "Ana Souza", "Pode revisar o PR hoje?")])),
     ];
 

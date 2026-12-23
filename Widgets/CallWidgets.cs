@@ -27,7 +27,7 @@ public sealed class IncomingCallWidget : TeamsWidgetBase
         Version = typeof(TeamsWidgetBase).Assembly.GetName().Version ?? new Version(1, 0, 0),
         Author = "Victor Perez",
         Website = Website,
-        Description = "Quando alguém liga no Teams, mostra quem é: toque à esquerda atende (só áudio, ou com vídeo nas opções) e à direita recusa.",
+        Description = "Quando alguém liga no Teams, mostra quem é: toque à esquerda atende (só áudio, ou com vídeo nas opções) e à direita recusa. Durante a chamada, mostra com quem, há quanto tempo, de qual conta e o microfone e a câmera.",
         SupportedSizes = [WidgetSize.Wide, WidgetSize.Small],
     };
 
@@ -41,7 +41,7 @@ public sealed class IncomingCallWidget : TeamsWidgetBase
 
 public sealed class IncomingCallInstance(IWidgetContext context) : TeamsOptionsInstance<IncomingCallOptions>(context)
 {
-    private static readonly TimeSpan PulseInterval = TimeSpan.FromMilliseconds(700);
+    private static readonly TimeSpan PulseInterval = TimeSpan.FromMilliseconds(500);
 
     private CancellationTokenSource? _pulse;
     private bool _pulseOn;
@@ -54,13 +54,19 @@ public sealed class IncomingCallInstance(IWidgetContext context) : TeamsOptionsI
     public override ValueTask<WidgetFrame> RenderAsync(RenderReason reason, CancellationToken cancellationToken)
     {
         if (Session.State is { Running: true, Call: { } call })
-            return ValueTask.FromResult(ButtonRenderer.RenderCall(Context.PixelSize, Context.Theme, call.Caller, Options.AnswerWithVideo, _pulseOn));
+            return ValueTask.FromResult(ButtonRenderer.RenderCall(Context.PixelSize, Context.Theme, call.Caller, Options.AnswerWithVideo, _pulseOn,
+                call.Account));
+        if (Session.State is { Running: true, Meeting: { } meeting })
+        {
+            var elapsed = meeting.Since == default ? TimeSpan.Zero : Context.Host.Time.GetUtcNow() - meeting.Since;
+            var name = meeting.Title ?? (meeting.IsMeeting ? "Reunião" : "Chamada");
+            return ValueTask.FromResult(ButtonRenderer.RenderInCall(Context.PixelSize, Context.Theme, name, meeting.IsMeeting,
+                elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed, meeting.MicOn, meeting.CameraOn, meeting.Account));
+        }
         return base.RenderAsync(reason, cancellationToken);
     }
 
-    protected override ButtonVisual GetVisual() => Session.State.Meeting is { } m
-        ? new ButtonVisual(Glyphs.Phone, "Em reunião") { Detail = m.Title, Accent = ButtonRenderer.Success }
-        : new ButtonVisual(Glyphs.Phone, "Nenhuma chamada");
+    protected override ButtonVisual GetVisual() => new(Glyphs.Phone, "Nenhuma chamada");
 
     protected override async Task OnReadyTouchAsync(TouchEvent touch, CancellationToken cancellationToken)
     {
@@ -73,15 +79,16 @@ public sealed class IncomingCallInstance(IWidgetContext context) : TeamsOptionsI
             await RunAsync(() => Session.DeclineAsync(cancellationToken)).ConfigureAwait(false);
     }
 
+    /// <summary>Tocando, pisca; em chamada, redesenha a cada segundo para o tempo andar.</summary>
     protected override void OnStateChanged()
     {
-        var ringing = Session.State.Call is not null;
-        if (ringing && _pulse is null)
+        var active = Session.State.Call is not null || Session.State.Meeting is not null;
+        if (active && _pulse is null)
         {
             _pulse = CancellationTokenSource.CreateLinkedTokenSource(Context.Stopping);
             _ = PulseAsync(_pulse.Token);
         }
-        else if (!ringing && _pulse is not null)
+        else if (!active && _pulse is not null)
         {
             _pulse.Cancel();
             _pulse = null;
@@ -96,7 +103,8 @@ public sealed class IncomingCallInstance(IWidgetContext context) : TeamsOptionsI
             while (!token.IsCancellationRequested)
             {
                 await Task.Delay(PulseInterval, Context.Host.Time, token).ConfigureAwait(false);
-                _pulseOn = !_pulseOn;
+                // Tocando: pisca a cada volta; em chamada, só o relógio anda.
+                _pulseOn = Session.State.Call is not null && !_pulseOn;
                 Context.RequestRender();
             }
         }

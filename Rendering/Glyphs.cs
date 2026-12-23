@@ -14,6 +14,7 @@ public static class Glyphs
     public const string Ringer = "\uEA8F";
     public const string Message = "\uE8BD";
     public const string Emoji = "\uE76E";
+    public const string People = "\uE716";
 
     /// <summary>Mão de toque: o "segure" do Sair.</summary>
     public const string Touch = "\uF271";

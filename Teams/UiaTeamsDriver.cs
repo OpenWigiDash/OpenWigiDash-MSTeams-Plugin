@@ -83,7 +83,8 @@ internal sealed class UiaTeamsDriver : ITeamsDriver
             var titled = _windows.Values.Where(w => w.HasMeeting).Select(w => w.Title)
                 .FirstOrDefault(t => TeamsText.MeetingTitle(t) is not null);
             meetingSnapshot = new MeetingSnapshot(titled ?? meeting.Title, meeting.NameOf(TeamsIds.Microphone),
-                meeting.NameOf(TeamsIds.Camera), meeting.NameOf(TeamsIds.RaiseHand));
+                meeting.NameOf(TeamsIds.Camera), meeting.NameOf(TeamsIds.RaiseHand),
+                _windows.Values.Where(w => w.HasMeeting).Any(w => w.HasReactions(now)));
         }
         return new TeamsSnapshot(true, meetingSnapshot, toasts);
     }
@@ -255,10 +256,30 @@ internal sealed class UiaTeamsDriver : ITeamsDriver
         public string Title { get; } = title;
         public bool HasMeeting { get; private set; }
 
+        private bool _hasReactions = true;
+        private DateTime _reactionsCheckedAt = DateTime.MinValue;
+
         public void Forget()
         {
             _elements.Clear();
             HasMeeting = false;
+            _hasReactions = true;
+            _reactionsCheckedAt = DateTime.MinValue;
+        }
+
+        /// <summary>
+        /// A chamada tem o botão Reagir. Achado fica guardado; ausente, procura de novo a cada poucos segundos (a
+        /// busca na árvore toda sai cara para repetir a cada leitura).
+        /// </summary>
+        public bool HasReactions(DateTime now)
+        {
+            if (_elements.ContainsKey(TeamsIds.ReactionMenu) && Find(TeamsIds.ReactionMenu) is not null)
+                return true;
+            if (now - _reactionsCheckedAt < TimeSpan.FromSeconds(5))
+                return _hasReactions;
+            _reactionsCheckedAt = now;
+            _hasReactions = Find(TeamsIds.ReactionMenu) is not null || Find(TeamsIds.RaiseHand) is not null;
+            return _hasReactions;
         }
 
         /// <summary>Confere se a reunião continua (ou apareceu) nesta janela.</summary>
