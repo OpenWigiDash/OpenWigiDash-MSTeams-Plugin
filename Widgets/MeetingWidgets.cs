@@ -68,7 +68,7 @@ public sealed class CameraInstance(IWidgetContext context) : TeamsButtonInstance
     {
         null => NoMeeting(),
         { CameraOn: false } m => new ButtonVisual(Glyphs.Video, "Câmera desligada") { Slashed = true, Detail = m.Title },
-        { CameraOn: true } m => new ButtonVisual(Glyphs.Video, "Câmera ligada") { Accent = ButtonRenderer.Success, Detail = m.Title },
+        { CameraOn: true } m => new ButtonVisual(Glyphs.Video, "Câmera ligada") { Detail = m.Title },
         var m => new ButtonVisual(Glyphs.Video, "Câmera") { Detail = m.Title },
     };
 
@@ -160,12 +160,15 @@ public sealed class ReactionInstance(IWidgetContext context) : TeamsOptionsInsta
         _ => "like",
     };
 
-    protected override ButtonVisual GetVisual() => Session.State.Meeting is null
-        ? NoMeeting()
-        : new ButtonVisual(Glyph, Label) { Emoji = Emoji };
+    protected override ButtonVisual GetVisual() => Session.State.Meeting switch
+    {
+        null => NoMeeting(),
+        { Reactions: false } => NoReactions(),
+        _ => new ButtonVisual(Glyph, Label) { Emoji = Emoji },
+    };
 
     protected override Task OnReadyTouchAsync(TouchEvent touch, CancellationToken cancellationToken) =>
-        touch.Kind == TouchKind.Tap && Session.State.Meeting is not null
+        touch.Kind == TouchKind.Tap && Session.State.Meeting is { Reactions: true }
             ? RunAsync(() => Session.ReactAsync(Options.Reaction, cancellationToken), confirm: true)
             : Task.CompletedTask;
 }
@@ -193,12 +196,13 @@ public sealed class RaiseHandInstance(IWidgetContext context) : TeamsButtonInsta
     protected override ButtonVisual GetVisual() => Session.State.Meeting switch
     {
         null => NoMeeting(),
+        { Reactions: false } => NoReactions(),
         { HandRaised: true } => new ButtonVisual(Glyph, "Mão levantada") { Emoji = Emoji, Accent = ButtonRenderer.Raised },
         _ => new ButtonVisual(Glyph, Label) { Emoji = Emoji },
     };
 
     protected override Task OnReadyTouchAsync(TouchEvent touch, CancellationToken cancellationToken) =>
-        touch.Kind == TouchKind.Tap && Session.State.Meeting is not null
+        touch.Kind == TouchKind.Tap && Session.State.Meeting is { Reactions: true }
             ? RunAsync(() => Session.ToggleHandAsync(cancellationToken))
             : Task.CompletedTask;
 }

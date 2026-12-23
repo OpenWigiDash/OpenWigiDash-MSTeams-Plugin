@@ -82,6 +82,36 @@ public static partial class TeamsText
     }
 
     /// <summary>
+    /// Conta (organização) pelo título da janela: 'Reunião em "X" | Empresa | conta@... | Microsoft Teams' vira
+    /// "Empresa" (o último pedaço antes do e-mail). Sem organização no título, <c>null</c>.
+    /// </summary>
+    public static string? AccountName(string? windowTitle)
+    {
+        if (string.IsNullOrWhiteSpace(windowTitle))
+            return null;
+        var parts = windowTitle.Split(" | ").Select(p => p.Trim()).ToList();
+        if (parts.Count > 0 && parts[^1].Equals("Microsoft Teams", StringComparison.OrdinalIgnoreCase))
+            parts.RemoveAt(parts.Count - 1);
+        parts = parts.Where(p => !p.Contains('@')).ToList();
+        return parts.Count >= 2 && parts[^1].Length > 0 ? parts[^1] : null;
+    }
+
+    /// <summary>Conta que recebe a chamada, pela linha "conta@... - Empresa" do aviso.</summary>
+    public static string? CallAccount(IReadOnlyList<UiItem> items)
+    {
+        var line = items.FirstOrDefault(i => i.Kind == UiKind.Text && LooksLikeAccount(i.Name))?.Name;
+        var dash = line?.LastIndexOf(" - ", StringComparison.Ordinal) ?? -1;
+        return dash >= 0 ? line![(dash + 3)..].Trim() is { Length: > 0 } org ? org : null : null;
+    }
+
+    /// <summary>Título de reunião (com nome entre aspas) e não de chamada com uma pessoa.</summary>
+    public static bool IsMeetingTitle(string? windowTitle)
+    {
+        var first = windowTitle?.Split(" | ")[0] ?? "";
+        return first.IndexOfAny(['"', '“']) >= 0;
+    }
+
+    /// <summary>
     /// O que é uma janelinha de aviso do Teams: chamada recebida (botões de atender e recusar), notificação
     /// (textos de remetente, onde e mensagem) ou nada que interesse (dica do próprio Teams, ainda vazia).
     /// </summary>

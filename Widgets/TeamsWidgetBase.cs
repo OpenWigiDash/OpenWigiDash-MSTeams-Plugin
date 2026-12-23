@@ -131,6 +131,9 @@ public abstract class TeamsButtonInstance : IWidgetInstance
     /// <summary>Desenho apagado de botão de reunião quando não há reunião.</summary>
     protected ButtonVisual NoMeeting() => new(Glyph, Label) { Detail = "Sem reunião", Dimmed = true, Emoji = Emoji };
 
+    /// <summary>Apagado: a chamada não tem reações (Teams pessoal).</summary>
+    protected ButtonVisual NoReactions() => new(Glyph, Label) { Detail = "Sem reações nesta chamada", Dimmed = true, Emoji = Emoji };
+
     private static readonly TimeSpan FeedbackFrame = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan FailureFeedback = TimeSpan.FromSeconds(2);
     protected static readonly TimeSpan DefaultFeedback = TimeSpan.FromMilliseconds(800);

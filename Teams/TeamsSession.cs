@@ -14,11 +14,16 @@ public enum TeamsReaction
     Surprised,
 }
 
-/// <summary>Estado da reunião em andamento. <c>null</c> nos campos = o Teams não disse.</summary>
-public sealed record MeetingState(string? Title, bool? MicOn, bool? CameraOn, bool? HandRaised);
+/// <summary>
+/// Estado da reunião ou chamada em andamento. <c>null</c> nos campos = o Teams não disse.
+/// <paramref name="IsMeeting"/>: reunião (nome entre aspas no título); senão, chamada com a pessoa do título.
+/// <paramref name="Reactions"/>: tem o menu Reagir (a chamada do Teams pessoal não tem).
+/// </summary>
+public sealed record MeetingState(string? Title, bool? MicOn, bool? CameraOn, bool? HandRaised, bool IsMeeting = true,
+    bool Reactions = true, DateTimeOffset Since = default, string? Account = null);
 
-/// <summary>Chamada tocando agora.</summary>
-public sealed record IncomingCall(nint Toast, string Caller, DateTimeOffset Since);
+/// <summary>Chamada tocando agora; <paramref name="Account"/> é a conta (empresa) que recebe, se o aviso disser.</summary>
+public sealed record IncomingCall(nint Toast, string Caller, DateTimeOffset Since, string? Account = null);
 
 /// <summary>Um aviso de mensagem ou menção que o Teams mostrou.</summary>
 public sealed record TeamsNotification(string Sender, string? Where, string? Body, bool Mention, DateTimeOffset At);
@@ -187,7 +192,9 @@ public sealed class TeamsSession
             {
                 case ToastContent.Call c:
                     // Chamada continua tocando enquanto a janelinha existir.
-                    call = State.Call is { } current && current.Toast == toast.Handle ? current : new IncomingCall(toast.Handle, c.Caller, now);
+                    call = State.Call is { } current && current.Toast == toast.Handle
+                        ? current
+                        : new IncomingCall(toast.Handle, c.Caller, now, TeamsText.CallAccount(toast.Items));
                     break;
                 case ToastContent.Message m when _seenToasts.Add(toast.Handle):
                     lock (_gate)
@@ -215,8 +222,11 @@ public sealed class TeamsSession
             var hand = TeamsText.HandRaised(m2.HandName);
             if (hand is { } known)
                 _handGuess = known;
+            // Começo da chamada: o da leitura anterior, para o tempo não zerar a cada volta.
+            var since = State.Meeting?.Since is { } previous && previous != default ? previous : now;
             meeting = new MeetingState(TeamsText.MeetingTitle(m2.WindowTitle), TeamsText.MicOn(m2.MicName),
-                TeamsText.CameraOn(m2.CameraName), hand ?? _handGuess);
+                TeamsText.CameraOn(m2.CameraName), hand ?? _handGuess, TeamsText.IsMeetingTitle(m2.WindowTitle),
+                m2.HasReactions, since, TeamsText.AccountName(m2.WindowTitle));
         }
         else
             _handGuess = false;

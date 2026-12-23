@@ -176,7 +176,7 @@ public static class ButtonRenderer
     /// (vermelho) à direita, cada um ocupando a metade do tile que o toque usa. <paramref name="pulse"/> clareia
     /// o fundo (o tile pisca enquanto toca).
     /// </summary>
-    public static WidgetFrame RenderCall(PixelSize size, WidgetTheme theme, string caller, bool withVideo, bool pulse)
+    public static WidgetFrame RenderCall(PixelSize size, WidgetTheme theme, string caller, bool withVideo, bool pulse, string? account = null)
     {
         using var bitmap = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(bitmap))
@@ -197,7 +197,7 @@ public static class ButtonRenderer
             var gap = d * 0.3f;
             using var nameFont = new Font(theme.SecondaryFontFamily, nameHeight * 0.8f, GraphicsUnit.Pixel);
             using var subFont = new Font(theme.PrimaryFontFamily, Math.Max(1, subHeight * 0.8f), GraphicsUnit.Pixel);
-            const string calling = "está ligando";
+            var calling = string.IsNullOrEmpty(account) ? "está ligando" : $"está ligando · {account}";
             var textWidth = Math.Max(g.MeasureString(caller, nameFont).Width, compact ? 0 : g.MeasureString(calling, subFont).Width);
             var maxText = size.Width - 16 - d - gap;
             textWidth = Math.Min(textWidth, maxText);
@@ -222,6 +222,101 @@ public static class ButtonRenderer
                 Success, foreground);
             DrawCallButton(g, theme, new RectangleF(margin + width + between, buttonsTop, width, height), Glyphs.HangUp, "Recusar",
                 Danger, foreground);
+        }
+        return ToFrame(bitmap);
+    }
+
+    /// <summary>
+    /// Chamada em andamento: a bolinha da pessoa (ou o ícone de pessoas, numa reunião), o nome, há quanto tempo e
+    /// o estado do microfone e da câmera. Wide: bolinha à esquerda e texto à direita; Small: um embaixo do outro.
+    /// </summary>
+    public static WidgetFrame RenderInCall(PixelSize size, WidgetTheme theme, string name, bool isMeeting, TimeSpan elapsed,
+        bool? micOn, bool? cameraOn, string? account = null)
+    {
+        using var bitmap = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            var background = TeamsPurple;
+            var foreground = ToColor(theme.PrimaryForeground);
+            g.Clear(background);
+            DrawLogo(g, size, Blend(background, Color.Black, 0.16));
+
+            var wide = size.Width >= size.Height * 1.8f;
+            var time = elapsed.TotalHours >= 1 ? elapsed.ToString(@"h\:mm\:ss") : elapsed.ToString(@"mm\:ss");
+            var status = $"{(isMeeting ? "Em reunião" : "Em chamada")} · {time}";
+            var nameHeight = Math.Clamp(size.Height / 6.5f, 15, 26);
+            using var nameFont = new Font(theme.SecondaryFontFamily, nameHeight * 0.8f, GraphicsUnit.Pixel);
+            using var statusFont = new Font(theme.PrimaryFontFamily, nameHeight * 0.6f, GraphicsUnit.Pixel);
+            using var brush = new SolidBrush(foreground);
+            using var dim = new SolidBrush(Blend(foreground, background, 0.25));
+            var pill = Math.Clamp(size.Height * 0.2f, 18, 30);
+
+            RectangleF avatar;
+            RectangleF text;
+            StringFormat format;
+            if (wide)
+            {
+                var d = size.Height * 0.62f;
+                avatar = new RectangleF(size.Height * 0.2f, (size.Height - d) / 2, d, d);
+                var x = avatar.Right + size.Height * 0.16f;
+                text = new RectangleF(x, avatar.Y + d * 0.02f, size.Width - x - 12, d);
+                format = new StringFormat(Centered) { Alignment = StringAlignment.Near };
+            }
+            else
+            {
+                var d = size.Height * 0.4f;
+                avatar = new RectangleF((size.Width - d) / 2, size.Height * 0.07f, d, d);
+                text = new RectangleF(6, avatar.Bottom + 4, size.Width - 12, size.Height - avatar.Bottom - 6);
+                format = Centered;
+            }
+
+            if (isMeeting)
+            {
+                using (var fill = new SolidBrush(Blend(background, Color.Black, 0.3)))
+                    g.FillEllipse(fill, avatar);
+                DrawGlyph(g, Glyphs.People, new PointF(avatar.X + avatar.Width / 2, avatar.Y + avatar.Height / 2), avatar.Width * 0.5f, brush);
+            }
+            else
+                DrawAvatar(g, avatar, name, false, ring: background);
+
+            // Nome, tempo e, no Wide, os dois estados em pílulas embaixo.
+            var lineY = text.Y;
+            g.DrawString(name, nameFont, brush, new RectangleF(text.X, lineY, text.Width, nameHeight + 2), format);
+            lineY += nameHeight + 1;
+            g.DrawString(status, statusFont, dim, new RectangleF(text.X, lineY, text.Width, nameHeight * 0.8f), format);
+            lineY += nameHeight * 0.8f;
+            if (!string.IsNullOrEmpty(account))
+            {
+                g.DrawString(account, statusFont, dim, new RectangleF(text.X, lineY, text.Width, nameHeight * 0.8f), format);
+                lineY += nameHeight * 0.8f;
+            }
+            lineY += wide ? 6 : 3;
+            if (lineY + pill <= size.Height - 2)
+            {
+                var states = new[]
+                {
+                    (micOn == false ? Glyphs.MicrophoneOff : Glyphs.Microphone, micOn == false, false),
+                    (Glyphs.Video, cameraOn != true, cameraOn != true),
+                };
+                var width = pill * 1.6f;
+                var gap = pill * 0.35f;
+                var x = wide ? text.X : (size.Width - (width * 2 + gap)) / 2;
+                foreach (var (glyph, off, slashed) in states)
+                {
+                    var rect = new RectangleF(x, lineY, width, pill);
+                    var color = off && glyph == Glyphs.MicrophoneOff ? Danger : Blend(background, Color.Black, 0.3);
+                    using (var path = RoundedRect(Rectangle.Round(rect), (int)(pill / 2)))
+                    using (var fill = new SolidBrush(color))
+                        g.FillPath(fill, path);
+                    var area = new RectangleF(rect.X, rect.Y + 1, rect.Width, rect.Height - 2);
+                    DrawGlyph(g, glyph, new PointF(area.X + area.Width / 2, area.Y + area.Height / 2), pill * 0.55f, brush);
+                    if (slashed)
+                        DrawSlash(g, area, pill * 0.5f, color, foreground);
+                    x += width + gap;
+                }
+            }
         }
         return ToFrame(bitmap);
     }

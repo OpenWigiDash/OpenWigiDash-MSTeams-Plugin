@@ -61,10 +61,15 @@ internal sealed class FakeTeams : ITeamsDriver
         params ToastSnapshot[] toasts) =>
         new(true, new MeetingSnapshot("Reunião em \"Daily\" | Empresa | Microsoft Teams", mic, camera, hand), toasts);
 
+    /// <summary>Chamada com uma pessoa no Teams pessoal: título com o nome e sem o menu Reagir.</summary>
+    public static TeamsSnapshot PersonalCall(string name = "Isabella de Lima Perez") =>
+        new(true, new MeetingSnapshot($"{name} | Pessoal | alguem@outlook.com | Microsoft Teams", "Ativar mudo do microfone", "Desativar câmera", null, HasReactions: false), []);
+
     public static ToastSnapshot CallToast(nint handle, string caller) => new(handle,
     [
         new UiItem(UiKind.Text, "", caller),
         new UiItem(UiKind.Text, "", "está ligando para você"),
+        new UiItem(UiKind.Text, "", "alguem@empresa.com - Empresa"),
         new UiItem(UiKind.Button, "", "Aceitar com vídeo"),
         new UiItem(UiKind.Button, "", "Aceitar com áudio"),
         new UiItem(UiKind.Button, "", "Recusar chamada"),

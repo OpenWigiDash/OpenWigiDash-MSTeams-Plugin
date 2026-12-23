@@ -31,8 +31,11 @@ internal sealed record TeamsSnapshot(bool Running, MeetingSnapshot? Meeting, IRe
     public static readonly TeamsSnapshot Closed = new(false, null, []);
 }
 
-/// <summary>Nomes dos botões da reunião (o nome é a ação: ver <see cref="TeamsText"/>).</summary>
-internal sealed record MeetingSnapshot(string? WindowTitle, string? MicName, string? CameraName, string? HandName);
+/// <summary>
+/// Nomes dos botões da reunião (o nome é a ação: ver <see cref="TeamsText"/>). <paramref name="HasReactions"/>: a
+/// chamada tem o botão Reagir (a do Teams pessoal não tem).
+/// </summary>
+internal sealed record MeetingSnapshot(string? WindowTitle, string? MicName, string? CameraName, string? HandName, bool HasReactions = true);
 
 /// <summary>Uma janelinha de aviso e o que tem dentro.</summary>
 internal sealed record ToastSnapshot(nint Handle, IReadOnlyList<UiItem> Items);

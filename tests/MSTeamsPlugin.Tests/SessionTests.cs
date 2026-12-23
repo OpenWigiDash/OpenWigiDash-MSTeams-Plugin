@@ -24,7 +24,26 @@ public sealed class SessionTests
 
         _session.PollOnce(_teams);
 
-        Assert.Equal(new MeetingState("Daily", true, false, false), _session.State.Meeting);
+        var meeting = _session.State.Meeting!;
+        Assert.Equal(("Daily", true, false, false, true, true, "Empresa"),
+            (meeting.Title, meeting.MicOn, meeting.CameraOn, meeting.HandRaised, meeting.IsMeeting, meeting.Reactions, meeting.Account));
+    }
+
+    [Fact]
+    public void Chamada_pessoal_sem_reacoes_e_o_tempo_conta_do_comeco()
+    {
+        _teams.Snapshot = FakeTeams.PersonalCall();
+        _session.PollOnce(_teams);
+        var since = _session.State.Meeting!.Since;
+        _teams.Snapshot = FakeTeams.PersonalCall() with { Meeting = FakeTeams.PersonalCall().Meeting! with { MicName = "Desativar mudo do microfone" } };
+        _session.PollOnce(_teams);
+
+        var meeting = _session.State.Meeting!;
+        Assert.Equal("Isabella de Lima Perez", meeting.Title);
+        Assert.False(meeting.IsMeeting);
+        Assert.False(meeting.Reactions);
+        Assert.False(meeting.MicOn);
+        Assert.Equal(since, meeting.Since);
     }
 
     [Fact]
@@ -51,6 +70,7 @@ public sealed class SessionTests
         _session.PollOnce(_teams);
 
         Assert.Equal("Pedro Dias", _session.State.Call!.Caller);
+        Assert.Equal("Empresa", _session.State.Call.Account);
         Assert.Equal(since, _session.State.Call.Since);
         Assert.Empty(_session.Notifications);
 
