@@ -1,0 +1,14 @@
+@* Qual reação o widget manda. *@
+<MudSelect T="TeamsReaction" Value="Instance.Options.Reaction"
+           ValueChanged="v => Instance.SaveOptionsAsync(Instance.Options with { Reaction = v })"
+           Label="Reação" Variant="Variant.Outlined" Style="max-width: 360px">
+    @foreach (var reaction in Enum.GetValues<TeamsReaction>())
+    {
+        <MudSelectItem Value="reaction">@ReactionInstance.ReactionLabel(reaction)</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter, EditorRequired]
+    public ReactionInstance Instance { get; set; } = default!;
+}
