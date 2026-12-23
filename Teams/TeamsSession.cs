@@ -138,7 +138,12 @@ public sealed class TeamsSession
         finally
         {
             driver?.Dispose();
-            SetState(TeamsState.Closed);
+            // Se outro widget já religou a leitura, quem manda no estado é a thread nova.
+            lock (_gate)
+            {
+                if (_stop is null)
+                    SetState(TeamsState.Closed);
+            }
         }
     }
 
